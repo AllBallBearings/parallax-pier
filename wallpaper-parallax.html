@@ -1,0 +1,948 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Parallax Wallpaper Generator</title>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;600&display=swap');
+
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Space Grotesk', sans-serif;
+            background: #0a0a0f;
+            color: #fff;
+            min-height: 100vh;
+            overflow-x: hidden;
+        }
+
+        /* Upload Screen */
+        #upload-screen {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            min-height: 100vh;
+            padding: 40px;
+        }
+
+        #upload-screen.hidden {
+            display: none;
+        }
+
+        .title {
+            font-size: 2.5rem;
+            font-weight: 600;
+            margin-bottom: 0.5rem;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            background-clip: text;
+        }
+
+        .subtitle {
+            color: #666;
+            margin-bottom: 3rem;
+            font-size: 1.1rem;
+        }
+
+        .drop-zone {
+            width: 100%;
+            max-width: 600px;
+            height: 300px;
+            border: 2px dashed #333;
+            border-radius: 16px;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            background: rgba(255, 255, 255, 0.02);
+        }
+
+        .drop-zone:hover,
+        .drop-zone.drag-over {
+            border-color: #667eea;
+            background: rgba(102, 126, 234, 0.05);
+        }
+
+        .drop-zone svg {
+            width: 64px;
+            height: 64px;
+            color: #444;
+            margin-bottom: 1rem;
+        }
+
+        .drop-zone p {
+            color: #666;
+            font-size: 1rem;
+        }
+
+        .drop-zone .or {
+            margin: 1rem 0;
+            color: #444;
+        }
+
+        .btn {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            border: none;
+            padding: 12px 32px;
+            border-radius: 8px;
+            font-size: 1rem;
+            font-weight: 500;
+            cursor: pointer;
+            transition: transform 0.2s, box-shadow 0.2s;
+        }
+
+        .btn:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 8px 20px rgba(102, 126, 234, 0.3);
+        }
+
+        .btn:disabled {
+            opacity: 0.5;
+            cursor: not-allowed;
+            transform: none;
+        }
+
+        #file-input {
+            display: none;
+        }
+
+        /* Processing Screen */
+        #processing-screen {
+            display: none;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            min-height: 100vh;
+            padding: 40px;
+        }
+
+        #processing-screen.active {
+            display: flex;
+        }
+
+        .processing-spinner {
+            width: 60px;
+            height: 60px;
+            border: 3px solid #222;
+            border-top-color: #667eea;
+            border-radius: 50%;
+            animation: spin 1s linear infinite;
+            margin-bottom: 1.5rem;
+        }
+
+        @keyframes spin {
+            to { transform: rotate(360deg); }
+        }
+
+        .processing-status {
+            color: #888;
+            font-size: 1rem;
+            text-align: center;
+        }
+
+        .processing-step {
+            color: #667eea;
+            font-weight: 500;
+            margin-top: 0.5rem;
+        }
+
+        /* Parallax View */
+        #parallax-view {
+            display: none;
+            position: fixed;
+            inset: 0;
+            overflow: hidden;
+        }
+
+        #parallax-view.active {
+            display: block;
+        }
+
+        .parallax-layer {
+            position: absolute;
+            inset: 0;
+            background-size: cover;
+            background-position: center;
+            transition: transform 0.1s ease-out;
+        }
+
+        .layer-background {
+            z-index: 1;
+        }
+
+        .layer-midground {
+            z-index: 2;
+        }
+
+        .layer-foreground {
+            z-index: 3;
+        }
+
+        /* Controls Panel */
+        #controls-panel {
+            position: fixed;
+            top: 20px;
+            left: 20px;
+            z-index: 100;
+            background: rgba(0, 0, 0, 0.85);
+            backdrop-filter: blur(10px);
+            border-radius: 12px;
+            padding: 20px;
+            min-width: 280px;
+            border: 1px solid rgba(255, 255, 255, 0.1);
+        }
+
+        .panel-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 1rem;
+            padding-bottom: 0.75rem;
+            border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+        }
+
+        .panel-title {
+            font-size: 0.9rem;
+            font-weight: 600;
+            color: #fff;
+        }
+
+        .panel-close {
+            background: none;
+            border: none;
+            color: #666;
+            cursor: pointer;
+            font-size: 1.2rem;
+            padding: 4px;
+        }
+
+        .panel-close:hover {
+            color: #fff;
+        }
+
+        .control-group {
+            margin-bottom: 1rem;
+        }
+
+        .control-label {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            font-size: 0.8rem;
+            color: #888;
+            margin-bottom: 0.5rem;
+        }
+
+        .control-value {
+            color: #667eea;
+            font-weight: 500;
+        }
+
+        input[type="range"] {
+            width: 100%;
+            height: 4px;
+            border-radius: 2px;
+            background: #222;
+            outline: none;
+            -webkit-appearance: none;
+        }
+
+        input[type="range"]::-webkit-slider-thumb {
+            -webkit-appearance: none;
+            width: 16px;
+            height: 16px;
+            border-radius: 50%;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            cursor: pointer;
+        }
+
+        .btn-secondary {
+            width: 100%;
+            background: rgba(255, 255, 255, 0.1);
+            color: #fff;
+            border: 1px solid rgba(255, 255, 255, 0.2);
+            padding: 10px 20px;
+            border-radius: 8px;
+            font-size: 0.9rem;
+            cursor: pointer;
+            transition: all 0.2s;
+            margin-top: 0.5rem;
+        }
+
+        .btn-secondary:hover {
+            background: rgba(255, 255, 255, 0.15);
+            border-color: rgba(255, 255, 255, 0.3);
+        }
+
+        /* Webcam Preview */
+        .webcam-container {
+            position: fixed;
+            bottom: 20px;
+            right: 20px;
+            z-index: 100;
+            width: 200px;
+            border-radius: 12px;
+            overflow: hidden;
+            border: 2px solid rgba(255, 255, 255, 0.2);
+        }
+
+        .webcam-container video {
+            width: 100%;
+            display: block;
+            transform: scaleX(-1);
+        }
+
+        .webcam-container canvas {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            pointer-events: none;
+        }
+
+        .webcam-status {
+            position: absolute;
+            top: 8px;
+            left: 8px;
+            background: rgba(0, 0, 0, 0.7);
+            padding: 4px 8px;
+            border-radius: 4px;
+            font-size: 0.7rem;
+            color: #888;
+        }
+
+        .webcam-status.tracking {
+            color: #4ade80;
+        }
+
+        /* Debug Canvas (hidden but used for processing) */
+        #debug-canvas {
+            display: none;
+        }
+
+        /* Layer preview thumbnails */
+        .layer-previews {
+            display: flex;
+            gap: 8px;
+            margin-top: 1rem;
+            padding-top: 1rem;
+            border-top: 1px solid rgba(255, 255, 255, 0.1);
+        }
+
+        .layer-preview {
+            flex: 1;
+            aspect-ratio: 16/9;
+            border-radius: 6px;
+            overflow: hidden;
+            border: 2px solid transparent;
+            cursor: pointer;
+            transition: border-color 0.2s;
+        }
+
+        .layer-preview:hover {
+            border-color: rgba(102, 126, 234, 0.5);
+        }
+
+        .layer-preview img {
+            width: 100%;
+            height: 100%;
+            object-fit: cover;
+        }
+
+        .layer-preview-label {
+            font-size: 0.65rem;
+            color: #666;
+            text-align: center;
+            margin-top: 4px;
+        }
+    </style>
+</head>
+<body>
+    <!-- Upload Screen -->
+    <div id="upload-screen">
+        <h1 class="title">Parallax Wallpaper</h1>
+        <p class="subtitle">Transform any image into an interactive 3D parallax experience</p>
+
+        <div class="drop-zone" id="drop-zone">
+            <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M4 16l4.586-4.586a2 2 0 012.828 0L16 16m-2-2l1.586-1.586a2 2 0 012.828 0L20 14m-6-6h.01M6 20h12a2 2 0 002-2V6a2 2 0 00-2-2H6a2 2 0 00-2 2v12a2 2 0 002 2z" />
+            </svg>
+            <p>Drag & drop an image here</p>
+            <span class="or">or</span>
+            <button class="btn" id="browse-btn">Browse Files</button>
+        </div>
+        <input type="file" id="file-input" accept="image/*">
+    </div>
+
+    <!-- Processing Screen -->
+    <div id="processing-screen">
+        <div class="processing-spinner"></div>
+        <p class="processing-status">Analyzing your image...</p>
+        <p class="processing-step" id="processing-step">Loading AI model</p>
+    </div>
+
+    <!-- Parallax View -->
+    <div id="parallax-view">
+        <div class="parallax-layer layer-background" id="layer-bg"></div>
+        <div class="parallax-layer layer-midground" id="layer-mid"></div>
+        <div class="parallax-layer layer-foreground" id="layer-fg"></div>
+    </div>
+
+    <!-- Controls Panel -->
+    <div id="controls-panel" style="display: none;">
+        <div class="panel-header">
+            <span class="panel-title">Parallax Controls</span>
+            <button class="panel-close" id="toggle-panel">−</button>
+        </div>
+
+        <div class="control-group">
+            <div class="control-label">
+                <span>Foreground Depth</span>
+                <span class="control-value" id="fg-depth-value">1.5</span>
+            </div>
+            <input type="range" id="fg-depth" min="0" max="3" step="0.1" value="1.5">
+        </div>
+
+        <div class="control-group">
+            <div class="control-label">
+                <span>Midground Depth</span>
+                <span class="control-value" id="mid-depth-value">0.7</span>
+            </div>
+            <input type="range" id="mid-depth" min="0" max="2" step="0.1" value="0.7">
+        </div>
+
+        <div class="control-group">
+            <div class="control-label">
+                <span>Background Depth</span>
+                <span class="control-value" id="bg-depth-value">0.1</span>
+            </div>
+            <input type="range" id="bg-depth" min="0" max="1" step="0.05" value="0.1">
+        </div>
+
+        <div class="control-group">
+            <div class="control-label">
+                <span>Movement Intensity</span>
+                <span class="control-value" id="intensity-value">80</span>
+            </div>
+            <input type="range" id="intensity" min="10" max="200" step="5" value="80">
+        </div>
+
+        <button class="btn-secondary" id="new-image-btn">Upload New Image</button>
+
+        <div class="layer-previews">
+            <div class="layer-preview" id="preview-bg">
+                <img src="" alt="Background">
+                <div class="layer-preview-label">BG</div>
+            </div>
+            <div class="layer-preview" id="preview-mid">
+                <img src="" alt="Midground">
+                <div class="layer-preview-label">MID</div>
+            </div>
+            <div class="layer-preview" id="preview-fg">
+                <img src="" alt="Foreground">
+                <div class="layer-preview-label">FG</div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Webcam Preview -->
+    <div class="webcam-container" id="webcam-container" style="display: none;">
+        <video id="webcam" autoplay playsinline></video>
+        <canvas id="webcam-overlay"></canvas>
+        <div class="webcam-status" id="webcam-status">Initializing...</div>
+    </div>
+
+    <!-- Hidden canvases for image processing -->
+    <canvas id="debug-canvas"></canvas>
+    <canvas id="mask-canvas" style="display: none;"></canvas>
+    <canvas id="layer-canvas" style="display: none;"></canvas>
+
+    <!-- TensorFlow.js and Models -->
+    <script src="https://cdn.jsdelivr.net/npm/@tensorflow/tfjs@4.10.0/dist/tf.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/@tensorflow-models/body-segmentation@1.0.1/dist/body-segmentation.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/@mediapipe/selfie_segmentation/selfie_segmentation.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/@tensorflow-models/face-detection@1.0.2/dist/face-detection.min.js"></script>
+
+    <script>
+        // ===== State =====
+        let headX = 0, headY = 0;
+        let targetX = 0, targetY = 0;
+        const smoothing = 0.12;
+
+        let depthConfig = {
+            foreground: 1.5,
+            midground: 0.7,
+            background: 0.1
+        };
+        let movementIntensity = 80;
+
+        let segmenter = null;
+        let originalImage = null;
+        let layers = { fg: null, mid: null, bg: null };
+
+        // ===== DOM Elements =====
+        const uploadScreen = document.getElementById('upload-screen');
+        const processingScreen = document.getElementById('processing-screen');
+        const parallaxView = document.getElementById('parallax-view');
+        const controlsPanel = document.getElementById('controls-panel');
+        const webcamContainer = document.getElementById('webcam-container');
+        const dropZone = document.getElementById('drop-zone');
+        const fileInput = document.getElementById('file-input');
+        const processingStep = document.getElementById('processing-step');
+
+        // ===== File Upload Handling =====
+        document.getElementById('browse-btn').addEventListener('click', () => fileInput.click());
+
+        fileInput.addEventListener('change', (e) => {
+            if (e.target.files.length > 0) {
+                handleImageUpload(e.target.files[0]);
+            }
+        });
+
+        dropZone.addEventListener('dragover', (e) => {
+            e.preventDefault();
+            dropZone.classList.add('drag-over');
+        });
+
+        dropZone.addEventListener('dragleave', () => {
+            dropZone.classList.remove('drag-over');
+        });
+
+        dropZone.addEventListener('drop', (e) => {
+            e.preventDefault();
+            dropZone.classList.remove('drag-over');
+            if (e.dataTransfer.files.length > 0) {
+                handleImageUpload(e.dataTransfer.files[0]);
+            }
+        });
+
+        // ===== Image Processing =====
+        async function handleImageUpload(file) {
+            if (!file.type.startsWith('image/')) {
+                alert('Please upload an image file');
+                return;
+            }
+
+            // Show processing screen
+            uploadScreen.classList.add('hidden');
+            processingScreen.classList.add('active');
+            processingStep.textContent = 'Loading image...';
+
+            // Load the image
+            const img = new Image();
+            img.onload = async () => {
+                originalImage = img;
+                await processImage(img);
+            };
+            img.src = URL.createObjectURL(file);
+        }
+
+        async function processImage(img) {
+            try {
+                // Step 1: Load segmentation model
+                processingStep.textContent = 'Loading AI segmentation model...';
+                await loadSegmentationModel();
+
+                // Step 2: Run segmentation
+                processingStep.textContent = 'Detecting subjects in image...';
+                const segmentation = await runSegmentation(img);
+
+                // Step 3: Create layers
+                processingStep.textContent = 'Generating depth layers...';
+                await createLayers(img, segmentation);
+
+                // Step 4: Initialize parallax view
+                processingStep.textContent = 'Setting up parallax view...';
+                await initializeParallaxView();
+
+                // Step 5: Start head tracking
+                processingStep.textContent = 'Starting head tracking...';
+                await initHeadTracking();
+
+                // Show parallax view
+                processingScreen.classList.remove('active');
+                parallaxView.classList.add('active');
+                controlsPanel.style.display = 'block';
+                webcamContainer.style.display = 'block';
+
+            } catch (error) {
+                console.error('Processing error:', error);
+                processingStep.textContent = 'Error: ' + error.message;
+            }
+        }
+
+        async function loadSegmentationModel() {
+            if (segmenter) return;
+
+            const model = bodySegmentation.SupportedModels.MediaPipeSelfieSegmentation;
+            segmenter = await bodySegmentation.createSegmenter(model, {
+                runtime: 'tfjs',
+                modelType: 'general'
+            });
+            console.log('Segmentation model loaded');
+        }
+
+        async function runSegmentation(img) {
+            // Create canvas for segmentation
+            const canvas = document.getElementById('debug-canvas');
+            const ctx = canvas.getContext('2d');
+            canvas.width = img.width;
+            canvas.height = img.height;
+            ctx.drawImage(img, 0, 0);
+
+            // Run segmentation
+            const segmentation = await segmenter.segmentPeople(canvas, {
+                flipHorizontal: false,
+                multiSegmentation: false,
+                segmentBodyParts: false
+            });
+
+            return segmentation;
+        }
+
+        async function createLayers(img, segmentation) {
+            const width = img.width;
+            const height = img.height;
+
+            // Source canvas with original image
+            const srcCanvas = document.getElementById('debug-canvas');
+            const srcCtx = srcCanvas.getContext('2d');
+            srcCtx.drawImage(img, 0, 0);
+            const srcData = srcCtx.getImageData(0, 0, width, height);
+
+            // Get mask from segmentation
+            let maskData;
+            if (segmentation.length > 0 && segmentation[0].mask) {
+                const mask = segmentation[0].mask;
+                const maskCanvas = document.getElementById('mask-canvas');
+                maskCanvas.width = width;
+                maskCanvas.height = height;
+                const maskCtx = maskCanvas.getContext('2d');
+
+                // Convert mask to canvas
+                const maskImageData = await mask.toImageData();
+                maskCtx.putImageData(maskImageData, 0, 0);
+                maskData = maskCtx.getImageData(0, 0, width, height);
+            } else {
+                // No segmentation found, create a simple center-weighted mask
+                console.log('No segmentation found, using fallback depth estimation');
+                maskData = createFallbackMask(width, height);
+            }
+
+            // Create the three layers
+            layers.fg = createLayerFromMask(srcData, maskData, width, height, 'foreground');
+            layers.mid = createLayerFromMask(srcData, maskData, width, height, 'midground');
+            layers.bg = createLayerFromMask(srcData, maskData, width, height, 'background');
+
+            console.log('Layers created');
+        }
+
+        function createFallbackMask(width, height) {
+            // Create a center-weighted mask as fallback
+            const maskCanvas = document.getElementById('mask-canvas');
+            maskCanvas.width = width;
+            maskCanvas.height = height;
+            const ctx = maskCanvas.getContext('2d');
+
+            // Create radial gradient (center = foreground)
+            const gradient = ctx.createRadialGradient(
+                width / 2, height / 2, 0,
+                width / 2, height / 2, Math.max(width, height) / 2
+            );
+            gradient.addColorStop(0, 'white');
+            gradient.addColorStop(0.5, 'gray');
+            gradient.addColorStop(1, 'black');
+
+            ctx.fillStyle = gradient;
+            ctx.fillRect(0, 0, width, height);
+
+            return ctx.getImageData(0, 0, width, height);
+        }
+
+        function createLayerFromMask(srcData, maskData, width, height, layerType) {
+            const layerCanvas = document.createElement('canvas');
+            layerCanvas.width = width;
+            layerCanvas.height = height;
+            const ctx = layerCanvas.getContext('2d');
+            const layerData = ctx.createImageData(width, height);
+
+            for (let i = 0; i < srcData.data.length; i += 4) {
+                // Mask value (0-255, higher = more foreground)
+                const maskValue = maskData.data[i]; // Use red channel
+                const normalizedMask = maskValue / 255;
+
+                let alpha = 0;
+
+                if (layerType === 'foreground') {
+                    // Foreground: high mask values (> 0.6)
+                    alpha = normalizedMask > 0.6 ? 255 : 0;
+                } else if (layerType === 'midground') {
+                    // Midground: medium mask values (0.3 - 0.7)
+                    if (normalizedMask > 0.3 && normalizedMask <= 0.7) {
+                        alpha = 255;
+                    } else if (normalizedMask > 0.6) {
+                        // Slight feathering from foreground
+                        alpha = Math.round((1 - (normalizedMask - 0.6) / 0.4) * 128);
+                    }
+                } else {
+                    // Background: everything, serves as base
+                    alpha = 255;
+                }
+
+                layerData.data[i] = srcData.data[i];       // R
+                layerData.data[i + 1] = srcData.data[i + 1]; // G
+                layerData.data[i + 2] = srcData.data[i + 2]; // B
+                layerData.data[i + 3] = alpha;               // A
+            }
+
+            ctx.putImageData(layerData, 0, 0);
+            return layerCanvas.toDataURL('image/png');
+        }
+
+        async function initializeParallaxView() {
+            const layerBg = document.getElementById('layer-bg');
+            const layerMid = document.getElementById('layer-mid');
+            const layerFg = document.getElementById('layer-fg');
+
+            // Set background images
+            layerBg.style.backgroundImage = `url(${layers.bg})`;
+            layerMid.style.backgroundImage = `url(${layers.mid})`;
+            layerFg.style.backgroundImage = `url(${layers.fg})`;
+
+            // Set preview images
+            document.querySelector('#preview-bg img').src = layers.bg;
+            document.querySelector('#preview-mid img').src = layers.mid;
+            document.querySelector('#preview-fg img').src = layers.fg;
+        }
+
+        // ===== Head Tracking =====
+        let detector = null;
+        let video = null;
+        let overlayCanvas = null;
+        let overlayCtx = null;
+
+        async function initHeadTracking() {
+            try {
+                video = document.getElementById('webcam');
+                overlayCanvas = document.getElementById('webcam-overlay');
+
+                const stream = await navigator.mediaDevices.getUserMedia({
+                    video: { width: 640, height: 480, facingMode: 'user' }
+                });
+                video.srcObject = stream;
+                await new Promise(resolve => {
+                    video.onloadedmetadata = () => {
+                        video.play();
+                        // Set canvas size to match video
+                        overlayCanvas.width = video.videoWidth;
+                        overlayCanvas.height = video.videoHeight;
+                        overlayCtx = overlayCanvas.getContext('2d');
+                        resolve();
+                    };
+                });
+
+                // Wait a bit for video to stabilize
+                await new Promise(resolve => setTimeout(resolve, 500));
+
+                // Load face detection
+                console.log('Loading face detection model...');
+                const model = faceDetection.SupportedModels.MediaPipeFaceDetector;
+                detector = await faceDetection.createDetector(model, {
+                    runtime: 'tfjs',
+                    maxFaces: 1,
+                    modelType: 'short'
+                });
+                console.log('Face detection model loaded');
+
+                document.getElementById('webcam-status').textContent = 'Tracking';
+                document.getElementById('webcam-status').classList.add('tracking');
+
+                // Start detection loop
+                detectFace();
+                animate();
+
+            } catch (error) {
+                console.error('Head tracking error:', error);
+                document.getElementById('webcam-status').textContent = 'Mouse mode';
+                enableMouseFallback();
+                animate();
+            }
+        }
+
+        async function detectFace() {
+            if (!detector || !video) return;
+
+            try {
+                const faces = await detector.estimateFaces(video, { flipHorizontal: false });
+
+                // Clear overlay
+                if (overlayCtx) {
+                    overlayCtx.clearRect(0, 0, overlayCanvas.width, overlayCanvas.height);
+                    // Mirror the canvas to match the mirrored video
+                    overlayCtx.save();
+                    overlayCtx.scale(-1, 1);
+                    overlayCtx.translate(-overlayCanvas.width, 0);
+                }
+
+                if (faces.length > 0) {
+                    const face = faces[0];
+                    let centerX, centerY;
+                    let boxX = 0, boxY = 0, boxWidth = 0, boxHeight = 0;
+
+                    if (face.box) {
+                        boxX = face.box.xMin || face.box.x || 0;
+                        boxY = face.box.yMin || face.box.y || 0;
+                        boxWidth = face.box.width || 0;
+                        boxHeight = face.box.height || 0;
+                        centerX = boxX + boxWidth / 2;
+                        centerY = boxY + boxHeight / 2;
+                    } else if (face.keypoints && face.keypoints.length > 0) {
+                        centerX = face.keypoints.reduce((sum, kp) => sum + kp.x, 0) / face.keypoints.length;
+                        centerY = face.keypoints.reduce((sum, kp) => sum + kp.y, 0) / face.keypoints.length;
+                        const minX = Math.min(...face.keypoints.map(kp => kp.x));
+                        const maxX = Math.max(...face.keypoints.map(kp => kp.x));
+                        const minY = Math.min(...face.keypoints.map(kp => kp.y));
+                        const maxY = Math.max(...face.keypoints.map(kp => kp.y));
+                        boxX = minX - 20;
+                        boxY = minY - 40;
+                        boxWidth = (maxX - minX) + 40;
+                        boxHeight = (maxY - minY) + 80;
+                    }
+
+                    // Draw face box on overlay
+                    if (overlayCtx && boxWidth > 0) {
+                        // Draw bounding box
+                        overlayCtx.strokeStyle = '#4ade80';
+                        overlayCtx.lineWidth = 2;
+                        overlayCtx.strokeRect(boxX, boxY, boxWidth, boxHeight);
+
+                        // Draw center crosshair
+                        overlayCtx.strokeStyle = '#f87171';
+                        overlayCtx.beginPath();
+                        overlayCtx.moveTo(centerX - 10, centerY);
+                        overlayCtx.lineTo(centerX + 10, centerY);
+                        overlayCtx.moveTo(centerX, centerY - 10);
+                        overlayCtx.lineTo(centerX, centerY + 10);
+                        overlayCtx.stroke();
+
+                        // Draw keypoints if available
+                        if (face.keypoints) {
+                            overlayCtx.fillStyle = '#60a5fa';
+                            face.keypoints.forEach(kp => {
+                                overlayCtx.beginPath();
+                                overlayCtx.arc(kp.x, kp.y, 3, 0, Math.PI * 2);
+                                overlayCtx.fill();
+                            });
+                        }
+                    }
+
+                    // Normalize to -1 to 1 range
+                    targetX = -((centerX / video.videoWidth) * 2 - 1);
+                    targetY = (centerY / video.videoHeight) * 2 - 1;
+
+                    document.getElementById('webcam-status').textContent = 'Tracking';
+                } else {
+                    document.getElementById('webcam-status').textContent = 'No face';
+                }
+
+                if (overlayCtx) {
+                    overlayCtx.restore();
+                }
+            } catch (e) {
+                console.error('Detection error:', e);
+            }
+
+            requestAnimationFrame(detectFace);
+        }
+
+        function enableMouseFallback() {
+            document.addEventListener('mousemove', (e) => {
+                targetX = (e.clientX / window.innerWidth) * 2 - 1;
+                targetY = (e.clientY / window.innerHeight) * 2 - 1;
+            });
+        }
+
+        // ===== Animation Loop =====
+        function animate() {
+            // Smooth head position
+            headX += (targetX - headX) * smoothing;
+            headY += (targetY - headY) * smoothing;
+
+            // Update parallax layers
+            updateParallax();
+
+            requestAnimationFrame(animate);
+        }
+
+        function updateParallax() {
+            const layerBg = document.getElementById('layer-bg');
+            const layerMid = document.getElementById('layer-mid');
+            const layerFg = document.getElementById('layer-fg');
+
+            if (!layerBg || !layerMid || !layerFg) return;
+
+            const baseMove = movementIntensity;
+
+            // Background - subtle or no movement
+            const bgMove = baseMove * depthConfig.background;
+            layerBg.style.transform = `translate(${headX * -bgMove}px, ${headY * -bgMove}px) scale(1.1)`;
+
+            // Midground - medium movement
+            const midMove = baseMove * depthConfig.midground;
+            layerMid.style.transform = `translate(${headX * -midMove}px, ${headY * -midMove}px) scale(1.1)`;
+
+            // Foreground - most movement (opposite to head direction for parallax)
+            const fgMove = baseMove * depthConfig.foreground;
+            layerFg.style.transform = `translate(${headX * -fgMove}px, ${headY * -fgMove}px) scale(1.1)`;
+        }
+
+        // ===== Controls =====
+        document.getElementById('fg-depth').addEventListener('input', (e) => {
+            depthConfig.foreground = parseFloat(e.target.value);
+            document.getElementById('fg-depth-value').textContent = e.target.value;
+        });
+
+        document.getElementById('mid-depth').addEventListener('input', (e) => {
+            depthConfig.midground = parseFloat(e.target.value);
+            document.getElementById('mid-depth-value').textContent = e.target.value;
+        });
+
+        document.getElementById('bg-depth').addEventListener('input', (e) => {
+            depthConfig.background = parseFloat(e.target.value);
+            document.getElementById('bg-depth-value').textContent = e.target.value;
+        });
+
+        document.getElementById('intensity').addEventListener('input', (e) => {
+            movementIntensity = parseInt(e.target.value);
+            document.getElementById('intensity-value').textContent = e.target.value;
+        });
+
+        document.getElementById('new-image-btn').addEventListener('click', () => {
+            parallaxView.classList.remove('active');
+            controlsPanel.style.display = 'none';
+            uploadScreen.classList.remove('hidden');
+            fileInput.value = '';
+        });
+
+        document.getElementById('toggle-panel').addEventListener('click', (e) => {
+            const panel = document.getElementById('controls-panel');
+            const content = panel.querySelectorAll('.control-group, .btn-secondary, .layer-previews');
+            const isCollapsed = e.target.textContent === '+';
+
+            content.forEach(el => el.style.display = isCollapsed ? 'block' : 'none');
+            e.target.textContent = isCollapsed ? '−' : '+';
+        });
+    </script>
+</body>
+</html>

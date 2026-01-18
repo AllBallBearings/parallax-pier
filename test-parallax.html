@@ -145,106 +145,77 @@
                 overflow: hidden;
             }
 
+            /* All walls are full-screen, clip-path defines their visible shape */
             .room-wall {
                 position: absolute;
+                width: 100vw;
+                height: 100vh;
+                left: 0;
+                top: 0;
+                transition: clip-path 0.1s ease-out;
             }
 
-            /* Back wall - centered rectangle */
+            /* Back wall - starts as centered rectangle, becomes trapezoid with parallax */
             .room-back {
-                width: 50vw;
-                height: 50vh;
-                left: 25vw;
-                top: 25vh;
-                background:
-                    radial-gradient(circle at 50% 40%, #1a2530 0%, #0d1218 100%);
-                border: 1px solid rgba(255, 255, 255, 0.08);
+                background: radial-gradient(circle at 50% 40%, #1a2530 0%, #0d1218 100%);
+                clip-path: polygon(25% 25%, 75% 25%, 75% 75%, 25% 75%);
             }
 
-            /* Floor - trapezoid connecting back wall to screen edges */
+            /* Floor - trapezoid connecting back wall bottom to screen bottom */
             .room-floor {
-                width: 100vw;
-                height: 25vh;
-                left: 0;
-                top: 75vh;
-                clip-path: polygon(25% 0%, 75% 0%, 100% 100%, 0% 100%);
-                background: linear-gradient(0deg, #080a0d 0%, #141a20 100%);
-                border-top: 1px solid rgba(255, 255, 255, 0.05);
+                background: linear-gradient(to top, #080a0d 0%, #141a20 100%);
+                clip-path: polygon(25% 75%, 75% 75%, 100% 100%, 0% 100%);
             }
 
-            /* Ceiling - trapezoid connecting back wall to screen edges */
+            /* Ceiling - trapezoid connecting back wall top to screen top */
             .room-ceiling {
-                width: 100vw;
-                height: 25vh;
-                left: 0;
-                top: 0;
-                clip-path: polygon(0% 0%, 100% 0%, 75% 100%, 25% 100%);
-                background: linear-gradient(180deg, #080a0d 0%, #121820 100%);
-                border-bottom: 1px solid rgba(255, 255, 255, 0.05);
+                background: linear-gradient(to bottom, #080a0d 0%, #121820 100%);
+                clip-path: polygon(0% 0%, 100% 0%, 75% 25%, 25% 25%);
             }
 
-            /* Left wall - trapezoid */
+            /* Left wall - trapezoid connecting back wall left to screen left */
             .room-left {
-                width: 25vw;
-                height: 100vh;
-                left: 0;
-                top: 0;
-                clip-path: polygon(0% 0%, 100% 25%, 100% 75%, 0% 100%);
-                background: linear-gradient(90deg, #060809 0%, #151c24 100%);
-                border-right: 1px solid rgba(255, 255, 255, 0.05);
+                background: linear-gradient(to right, #060809 0%, #151c24 100%);
+                clip-path: polygon(0% 0%, 25% 25%, 25% 75%, 0% 100%);
             }
 
-            /* Right wall - trapezoid */
+            /* Right wall - trapezoid connecting back wall right to screen right */
             .room-right {
-                width: 25vw;
-                height: 100vh;
-                right: 0;
-                top: 0;
-                clip-path: polygon(0% 25%, 100% 0%, 100% 100%, 0% 75%);
-                background: linear-gradient(270deg, #060809 0%, #151c24 100%);
-                border-left: 1px solid rgba(255, 255, 255, 0.05);
+                background: linear-gradient(to left, #060809 0%, #151c24 100%);
+                clip-path: polygon(75% 25%, 100% 0%, 100% 100%, 75% 75%);
             }
 
-            /* Grid overlay on back wall */
+            /* Grid overlay on back wall - full screen with clip-path */
             .room-grid {
                 position: absolute;
-                width: 50vw;
-                height: 50vh;
-                left: 25vw;
-                top: 25vh;
+                width: 100vw;
+                height: 100vh;
+                left: 0;
+                top: 0;
                 background-image:
                     linear-gradient(rgba(100, 180, 255, 0.08) 1px, transparent 1px),
                     linear-gradient(90deg, rgba(100, 180, 255, 0.08) 1px, transparent 1px);
                 background-size: 30px 30px;
                 opacity: 0.7;
+                clip-path: polygon(25% 25%, 75% 25%, 75% 75%, 25% 75%);
+                transition: clip-path 0.1s ease-out;
             }
 
-            /* Edge highlights for depth */
-            .room-back::before {
-                content: '';
-                position: absolute;
-                inset: 0;
-                border: 1px solid rgba(100, 180, 255, 0.1);
-                pointer-events: none;
-            }
-
-            /* Corner edges - vertical lines at back wall corners */
-            .room-layer::before,
-            .room-layer::after {
-                content: '';
-                position: absolute;
-                width: 1px;
-                height: 50vh;
-                top: 25vh;
-                background: rgba(100, 180, 255, 0.15);
-                z-index: 5;
-            }
-
+            /* Edge highlights - drawn as lines from corners to screen corners */
+            /* We'll use 4 pseudo-elements on room-layer for the 4 corner edges */
             .room-layer::before {
-                left: 25vw;
-            }
-
-            .room-layer::after {
-                right: 25vw;
+                content: '';
+                position: absolute;
+                width: 100vw;
+                height: 100vh;
+                left: 0;
+                top: 0;
+                background:
+                    linear-gradient(to bottom right, transparent calc(50% - 0.5px), rgba(100, 180, 255, 0.12) calc(50% - 0.5px), rgba(100, 180, 255, 0.12) calc(50% + 0.5px), transparent calc(50% + 0.5px));
+                clip-path: polygon(0% 0%, 25% 25%, 25% 25%, 0% 0%);
+                z-index: 5;
+                pointer-events: none;
+                opacity: 0;
             }
 
             /* Webcam preview (small, corner) */
@@ -856,14 +827,125 @@
                     });
                 }
 
-                // Scene 2: Cube room - room is fixed, Three.js handles rupee parallax
+                // Scene 2: Cube room - perspective distortion via clip-path adjustments
+                // All walls are full-screen, clip-paths define exact corners in viewport %
+                // This ensures all edges meet perfectly at shared corner points
                 if (activeScene.id === 'scene-2') {
+                    const backWall = activeScene.querySelector('.room-back');
+                    const grid = activeScene.querySelector('.room-grid');
+                    const floor = activeScene.querySelector('.room-floor');
+                    const ceiling = activeScene.querySelector('.room-ceiling');
+                    const leftWall = activeScene.querySelector('.room-left');
+                    const rightWall = activeScene.querySelector('.room-right');
                     const roomLayer = activeScene.querySelector('.room-layer');
 
-                    // Room (background) - fixed
-                    if (roomLayer) {
-                        roomLayer.style.transform = 'none';
+                    // Perspective shift - moves the back wall position
+                    const shiftX = headX * 2;   // horizontal shift
+                    const shiftY = headY * 1.5; // vertical shift
+
+                    // Trapezoid pinch - makes back wall into trapezoid shape
+                    // Looking left (headX < 0): left side appears closer/taller
+                    // Looking right (headX > 0): right side appears closer/taller
+                    const pinch = headX * -1.2;  // inverted so looking toward a side makes it taller
+
+                    // Vertical pinch for up/down
+                    // Looking up (headY < 0): top appears closer/wider
+                    // Looking down (headY > 0): bottom appears closer/wider
+                    const vPinch = headY * -1.0;  // inverted
+
+                    // Calculate the 4 corners of the back wall in viewport percentages
+                    // These exact coordinates will be shared by adjacent walls
+                    const corners = {
+                        topLeft: {
+                            x: 25 + shiftX + vPinch,
+                            y: 25 + shiftY - pinch
+                        },
+                        topRight: {
+                            x: 75 + shiftX - vPinch,
+                            y: 25 + shiftY + pinch
+                        },
+                        bottomRight: {
+                            x: 75 + shiftX - vPinch,
+                            y: 75 + shiftY - pinch
+                        },
+                        bottomLeft: {
+                            x: 25 + shiftX + vPinch,
+                            y: 75 + shiftY + pinch
+                        }
+                    };
+
+                    // Back wall: quadrilateral defined by all 4 corners
+                    if (backWall) {
+                        backWall.style.clipPath = `polygon(
+                            ${corners.topLeft.x}% ${corners.topLeft.y}%,
+                            ${corners.topRight.x}% ${corners.topRight.y}%,
+                            ${corners.bottomRight.x}% ${corners.bottomRight.y}%,
+                            ${corners.bottomLeft.x}% ${corners.bottomLeft.y}%
+                        )`;
                     }
+
+                    // Grid follows back wall exactly
+                    if (grid) {
+                        grid.style.clipPath = `polygon(
+                            ${corners.topLeft.x}% ${corners.topLeft.y}%,
+                            ${corners.topRight.x}% ${corners.topRight.y}%,
+                            ${corners.bottomRight.x}% ${corners.bottomRight.y}%,
+                            ${corners.bottomLeft.x}% ${corners.bottomLeft.y}%
+                        )`;
+                    }
+
+                    // Floor: bottom-left corner, bottom-right corner, screen bottom-right, screen bottom-left
+                    if (floor) {
+                        floor.style.clipPath = `polygon(
+                            ${corners.bottomLeft.x}% ${corners.bottomLeft.y}%,
+                            ${corners.bottomRight.x}% ${corners.bottomRight.y}%,
+                            100% 100%,
+                            0% 100%
+                        )`;
+                    }
+
+                    // Ceiling: screen top-left, screen top-right, top-right corner, top-left corner
+                    if (ceiling) {
+                        ceiling.style.clipPath = `polygon(
+                            0% 0%,
+                            100% 0%,
+                            ${corners.topRight.x}% ${corners.topRight.y}%,
+                            ${corners.topLeft.x}% ${corners.topLeft.y}%
+                        )`;
+                    }
+
+                    // Left wall: screen top-left, top-left corner, bottom-left corner, screen bottom-left
+                    if (leftWall) {
+                        leftWall.style.clipPath = `polygon(
+                            0% 0%,
+                            ${corners.topLeft.x}% ${corners.topLeft.y}%,
+                            ${corners.bottomLeft.x}% ${corners.bottomLeft.y}%,
+                            0% 100%
+                        )`;
+                    }
+
+                    // Right wall: top-right corner, screen top-right, screen bottom-right, bottom-right corner
+                    if (rightWall) {
+                        rightWall.style.clipPath = `polygon(
+                            ${corners.topRight.x}% ${corners.topRight.y}%,
+                            100% 0%,
+                            100% 100%,
+                            ${corners.bottomRight.x}% ${corners.bottomRight.y}%
+                        )`;
+                    }
+
+                    // Update CSS custom properties for corner edge lines
+                    if (roomLayer) {
+                        roomLayer.style.setProperty('--corner-tl-x', `${corners.topLeft.x}%`);
+                        roomLayer.style.setProperty('--corner-tl-y', `${corners.topLeft.y}%`);
+                        roomLayer.style.setProperty('--corner-tr-x', `${corners.topRight.x}%`);
+                        roomLayer.style.setProperty('--corner-tr-y', `${corners.topRight.y}%`);
+                        roomLayer.style.setProperty('--corner-bl-x', `${corners.bottomLeft.x}%`);
+                        roomLayer.style.setProperty('--corner-bl-y', `${corners.bottomLeft.y}%`);
+                        roomLayer.style.setProperty('--corner-br-x', `${corners.bottomRight.x}%`);
+                        roomLayer.style.setProperty('--corner-br-y', `${corners.bottomRight.y}%`);
+                    }
+
                     // Rupees are handled by updateThreeJS()
                 }
             }
