@@ -1,0 +1,19 @@
+{
+  "name": "parallax-pier",
+  "version": "1.0.0",
+  "description": "Immersive 3D parallax effects using real-time head tracking via webcam",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js",
+    "dev": "node server.js"
+  },
+  "keywords": [
+    "parallax",
+    "head-tracking",
+    "threejs",
+    "tensorflow",
+    "webcam"
+  ],
+  "author": "",
+  "license": "MIT"
+}

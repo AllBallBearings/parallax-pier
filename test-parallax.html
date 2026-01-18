@@ -1,0 +1,934 @@
+<html lang="en">
+    <head>
+        <meta charset="UTF-8" />
+        <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+        <title>Parallax Head Tracking Test</title>
+        <style>
+            @import url('https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;600&display=swap');
+
+            body {
+                background-color: #1a1a2e;
+                overflow: hidden;
+                margin: 0;
+                padding: 0;
+                font-family: "Space Grotesk", sans-serif;
+            }
+
+            .scene {
+                position: absolute;
+                inset: 0;
+                opacity: 0;
+                pointer-events: none;
+                transition: opacity 0.4s ease;
+            }
+
+            .scene.active {
+                opacity: 1;
+                pointer-events: auto;
+            }
+
+            .layer-container {
+                position: absolute;
+                left: 50%;
+                top: 50%;
+            }
+
+            .layers {
+                position: absolute;
+                transition: transform 0.1s ease-out;
+            }
+
+            /* Background layer - stars/dots pattern */
+            .layer-bg {
+                width: 140vw;
+                height: 140vh;
+                left: -20vw;
+                top: -20vh;
+                background:
+                    radial-gradient(2px 2px at 20px 30px, white, transparent),
+                    radial-gradient(2px 2px at 40px 70px, rgba(255,255,255,0.8), transparent),
+                    radial-gradient(1px 1px at 90px 40px, white, transparent),
+                    radial-gradient(2px 2px at 130px 80px, rgba(255,255,255,0.6), transparent),
+                    radial-gradient(1px 1px at 160px 120px, white, transparent),
+                    radial-gradient(2px 2px at 200px 50px, rgba(255,255,255,0.7), transparent),
+                    radial-gradient(1px 1px at 250px 100px, white, transparent),
+                    radial-gradient(2px 2px at 300px 150px, rgba(255,255,255,0.5), transparent),
+                    radial-gradient(3px 3px at 400px 200px, rgba(255,255,255,0.9), transparent),
+                    radial-gradient(1px 1px at 500px 100px, white, transparent),
+                    radial-gradient(2px 2px at 600px 300px, rgba(255,255,255,0.6), transparent);
+                background-size: 700px 400px;
+                background-color: transparent;
+            }
+
+            /* Middle layer - mountains/shapes */
+            .layer-mid {
+                width: 140vw;
+                height: 60vh;
+                left: -20vw;
+                bottom: -15vh;
+                background: linear-gradient(135deg, transparent 40%, #16213e 40%, #16213e 100%),
+                            linear-gradient(225deg, transparent 45%, #0f3460 45%, #0f3460 100%);
+            }
+
+            /* Foreground layer - a circle/moon */
+            .layer-fg {
+                width: 180px;
+                height: 180px;
+                border-radius: 50%;
+                background: radial-gradient(circle at 30% 30%, #fff9c4, #ffeb3b, #ffc107);
+                box-shadow: 0 0 80px 30px rgba(255, 235, 59, 0.4);
+                top: 10vh;
+                left: calc(50vw - 90px);
+            }
+
+            /* Controls panel */
+            #controls {
+                position: fixed;
+                left: 20px;
+                top: 20px;
+                z-index: 1000;
+                display: flex;
+                flex-direction: column;
+                gap: 10px;
+            }
+
+            #scene-toggle {
+                display: flex;
+                gap: 8px;
+            }
+
+            #scene-toggle button,
+            #debug-toggle {
+                background: rgba(0, 0, 0, 0.6);
+                color: #fff;
+                border: 1px solid rgba(255, 255, 255, 0.25);
+                padding: 8px 12px;
+                border-radius: 6px;
+                cursor: pointer;
+                font-family: system-ui, sans-serif;
+                font-size: 12px;
+                letter-spacing: 0.3px;
+            }
+
+            #scene-toggle button.active,
+            #debug-toggle.active {
+                background: rgba(255, 255, 255, 0.15);
+                border-color: rgba(255, 255, 255, 0.5);
+            }
+
+            #debug-toggle {
+                width: fit-content;
+            }
+
+            /* Hidden state for debug elements */
+            .debug-hidden .webcam-container,
+            .debug-hidden #debug,
+            .debug-hidden #status {
+                display: none !important;
+            }
+
+            /* Three.js container for Cube Room */
+            #threejs-cube-room {
+                position: absolute;
+                inset: 0;
+                pointer-events: none;
+                z-index: 10;
+            }
+
+            /* Scene 2: cube room - proper 3D perspective */
+            .room-layer {
+                position: absolute;
+                width: 100vw;
+                height: 100vh;
+                left: 0;
+                top: 0;
+                overflow: hidden;
+            }
+
+            .room-wall {
+                position: absolute;
+            }
+
+            /* Back wall - centered rectangle */
+            .room-back {
+                width: 50vw;
+                height: 50vh;
+                left: 25vw;
+                top: 25vh;
+                background:
+                    radial-gradient(circle at 50% 40%, #1a2530 0%, #0d1218 100%);
+                border: 1px solid rgba(255, 255, 255, 0.08);
+            }
+
+            /* Floor - trapezoid connecting back wall to screen edges */
+            .room-floor {
+                width: 100vw;
+                height: 25vh;
+                left: 0;
+                top: 75vh;
+                clip-path: polygon(25% 0%, 75% 0%, 100% 100%, 0% 100%);
+                background: linear-gradient(0deg, #080a0d 0%, #141a20 100%);
+                border-top: 1px solid rgba(255, 255, 255, 0.05);
+            }
+
+            /* Ceiling - trapezoid connecting back wall to screen edges */
+            .room-ceiling {
+                width: 100vw;
+                height: 25vh;
+                left: 0;
+                top: 0;
+                clip-path: polygon(0% 0%, 100% 0%, 75% 100%, 25% 100%);
+                background: linear-gradient(180deg, #080a0d 0%, #121820 100%);
+                border-bottom: 1px solid rgba(255, 255, 255, 0.05);
+            }
+
+            /* Left wall - trapezoid */
+            .room-left {
+                width: 25vw;
+                height: 100vh;
+                left: 0;
+                top: 0;
+                clip-path: polygon(0% 0%, 100% 25%, 100% 75%, 0% 100%);
+                background: linear-gradient(90deg, #060809 0%, #151c24 100%);
+                border-right: 1px solid rgba(255, 255, 255, 0.05);
+            }
+
+            /* Right wall - trapezoid */
+            .room-right {
+                width: 25vw;
+                height: 100vh;
+                right: 0;
+                top: 0;
+                clip-path: polygon(0% 25%, 100% 0%, 100% 100%, 0% 75%);
+                background: linear-gradient(270deg, #060809 0%, #151c24 100%);
+                border-left: 1px solid rgba(255, 255, 255, 0.05);
+            }
+
+            /* Grid overlay on back wall */
+            .room-grid {
+                position: absolute;
+                width: 50vw;
+                height: 50vh;
+                left: 25vw;
+                top: 25vh;
+                background-image:
+                    linear-gradient(rgba(100, 180, 255, 0.08) 1px, transparent 1px),
+                    linear-gradient(90deg, rgba(100, 180, 255, 0.08) 1px, transparent 1px);
+                background-size: 30px 30px;
+                opacity: 0.7;
+            }
+
+            /* Edge highlights for depth */
+            .room-back::before {
+                content: '';
+                position: absolute;
+                inset: 0;
+                border: 1px solid rgba(100, 180, 255, 0.1);
+                pointer-events: none;
+            }
+
+            /* Corner edges - vertical lines at back wall corners */
+            .room-layer::before,
+            .room-layer::after {
+                content: '';
+                position: absolute;
+                width: 1px;
+                height: 50vh;
+                top: 25vh;
+                background: rgba(100, 180, 255, 0.15);
+                z-index: 5;
+            }
+
+            .room-layer::before {
+                left: 25vw;
+            }
+
+            .room-layer::after {
+                right: 25vw;
+            }
+
+            /* Webcam preview (small, corner) */
+            .webcam-container {
+                position: fixed;
+                bottom: 20px;
+                right: 20px;
+                width: 240px;
+                height: 180px;
+                z-index: 1000;
+            }
+
+            #webcam {
+                width: 100%;
+                height: 100%;
+                border: 2px solid rgba(255,255,255,0.3);
+                border-radius: 8px;
+                transform: scaleX(-1);
+                opacity: 0.9;
+            }
+
+            #overlay {
+                position: absolute;
+                top: 0;
+                left: 0;
+                width: 100%;
+                height: 100%;
+                pointer-events: none;
+                border-radius: 8px;
+            }
+
+            /* Debug info panel */
+            #debug {
+                position: fixed;
+                top: 20px;
+                right: 20px;
+                background: rgba(0,0,0,0.8);
+                color: #0f0;
+                font-family: monospace;
+                font-size: 12px;
+                padding: 15px;
+                border-radius: 8px;
+                z-index: 1000;
+                min-width: 200px;
+            }
+
+            #debug div {
+                margin: 5px 0;
+            }
+
+            #debug .label {
+                color: #888;
+            }
+
+            #debug .value {
+                color: #0f0;
+            }
+
+            #debug .warning {
+                color: #ff6b6b;
+            }
+
+            #debug .ok {
+                color: #69db7c;
+            }
+
+            /* Info/status text */
+            .info {
+                position: fixed;
+                bottom: 20px;
+                left: 20px;
+                color: rgba(255,255,255,0.7);
+                font-family: monospace;
+                font-size: 14px;
+                z-index: 1000;
+                background: rgba(0,0,0,0.5);
+                padding: 10px 15px;
+                border-radius: 8px;
+                max-width: 300px;
+            }
+
+            .info.error {
+                color: #ff6b6b;
+            }
+
+            .info.success {
+                color: #69db7c;
+            }
+
+            /* Loading overlay */
+            #loading {
+                position: fixed;
+                top: 0;
+                left: 0;
+                width: 100%;
+                height: 100%;
+                background: rgba(0,0,0,0.8);
+                display: flex;
+                justify-content: center;
+                align-items: center;
+                flex-direction: column;
+                z-index: 2000;
+                color: white;
+                font-family: sans-serif;
+            }
+
+            #loading.hidden {
+                display: none;
+            }
+
+            .spinner {
+                width: 50px;
+                height: 50px;
+                border: 4px solid rgba(255,255,255,0.3);
+                border-top-color: #ffeb3b;
+                border-radius: 50%;
+                animation: spin 1s linear infinite;
+                margin-bottom: 20px;
+            }
+
+            @keyframes spin {
+                to { transform: rotate(360deg); }
+            }
+        </style>
+    </head>
+    <body>
+        <div id="loading">
+            <div class="spinner"></div>
+            <div>Loading face detection model...</div>
+        </div>
+
+        <div id="controls">
+            <div id="scene-toggle">
+                <button data-scene="scene-1" class="active">Sky</button>
+                <button data-scene="scene-2">Cube Room</button>
+            </div>
+            <button id="debug-toggle" class="active">Debug Info</button>
+        </div>
+
+        <div class="scene active" id="scene-1">
+            <div id="layer-container">
+                <div class="layers layer-bg"></div>
+                <div class="layers layer-mid"></div>
+                <div class="layers layer-fg"></div>
+            </div>
+        </div>
+
+        <div class="scene" id="scene-2">
+            <div class="layers room-layer">
+                <div class="room-wall room-back"></div>
+                <div class="room-wall room-floor"></div>
+                <div class="room-wall room-ceiling"></div>
+                <div class="room-wall room-left"></div>
+                <div class="room-wall room-right"></div>
+                <div class="room-grid"></div>
+            </div>
+            <!-- Three.js rupees rendered here -->
+            <div id="threejs-cube-room"></div>
+        </div>
+
+        <div class="webcam-container">
+            <video id="webcam" autoplay playsinline></video>
+            <canvas id="overlay"></canvas>
+        </div>
+
+        <div id="debug">
+            <div><span class="label">Face Detected:</span> <span id="dbg-face" class="warning">NO</span></div>
+            <div><span class="label">Head X:</span> <span id="dbg-x" class="value">0.00</span></div>
+            <div><span class="label">Head Y:</span> <span id="dbg-y" class="value">0.00</span></div>
+            <div><span class="label">FPS:</span> <span id="dbg-fps" class="value">0</span></div>
+            <div><span class="label">Model:</span> <span id="dbg-model" class="value">loading...</span></div>
+        </div>
+
+        <div class="info" id="status">Initializing...</div>
+
+        <!-- TensorFlow.js and Face Detection -->
+        <script src="https://cdn.jsdelivr.net/npm/@tensorflow/tfjs@4.10.0/dist/tf.min.js"></script>
+        <script src="https://cdn.jsdelivr.net/npm/@tensorflow-models/face-detection@1.0.2/dist/face-detection.min.js"></script>
+
+        <!-- Three.js -->
+        <script type="importmap">
+        {
+            "imports": {
+                "three": "https://unpkg.com/three@0.160.0/build/three.module.js",
+                "three/addons/": "https://unpkg.com/three@0.160.0/examples/jsm/"
+            }
+        }
+        </script>
+
+        <script type="module">
+            // ===== Three.js Imports =====
+            import * as THREE from 'three';
+            import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+
+            // ===== Head Position Tracking =====
+            let headX = 0;
+            let headY = 0;
+            let targetX = 0;
+            let targetY = 0;
+
+            // Smoothing factor (lower = smoother but more lag)
+            const smoothing = 0.15;
+
+            // Parallax intensity
+            const intensityMultiplier = 2.5;
+
+            // ===== Depth-based parallax configuration =====
+            // Each layer has a depth value (0 = furthest back, 1 = closest to viewer)
+            // Objects at the same depth move the same amount
+            // Closer objects (higher depth) move MORE opposite to head direction
+            const depthConfig = {
+                background: 0,      // Furthest - doesn't move
+                midground: 0.3,     // Slight movement
+                foreground: 0.7,    // Moderate movement
+                nearForeground: 1.0 // Maximum movement (closest to viewer)
+            };
+
+            let detector = null;
+            let video = null;
+            let canvas = null;
+            let ctx = null;
+            let detectionCanvas = null;
+            let detectionCtx = null;
+            let isTracking = false;
+
+            // Three.js variables
+            let threeScene, threeCamera, threeRenderer;
+            let loadedModels = [];
+            let threeInitialized = false;
+
+            // FPS tracking
+            let frameCount = 0;
+            let lastFpsUpdate = Date.now();
+            let currentFps = 0;
+
+            // Debug visibility state
+            let debugVisible = true;
+
+            // Debug elements
+            const statusEl = document.getElementById('status');
+            const loadingEl = document.getElementById('loading');
+            const dbgFace = document.getElementById('dbg-face');
+            const dbgX = document.getElementById('dbg-x');
+            const dbgY = document.getElementById('dbg-y');
+            const dbgFps = document.getElementById('dbg-fps');
+            const dbgModel = document.getElementById('dbg-model');
+
+            // ===== Three.js Setup =====
+            function initThreeJS() {
+                if (threeInitialized) return;
+
+                const container = document.getElementById('threejs-cube-room');
+                if (!container) return;
+
+                // Scene - transparent background so CSS room shows through
+                threeScene = new THREE.Scene();
+
+                // Camera
+                threeCamera = new THREE.PerspectiveCamera(
+                    60,
+                    window.innerWidth / window.innerHeight,
+                    0.1,
+                    1000
+                );
+                threeCamera.position.set(0, 0, 5);
+
+                // Renderer with transparency
+                threeRenderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
+                threeRenderer.setClearColor(0x000000, 0); // Fully transparent
+                threeRenderer.setSize(window.innerWidth, window.innerHeight);
+                threeRenderer.setPixelRatio(window.devicePixelRatio);
+                threeRenderer.shadowMap.enabled = true;
+                container.appendChild(threeRenderer.domElement);
+
+                // Lighting
+                const ambientLight = new THREE.AmbientLight(0x404040, 0.5);
+                threeScene.add(ambientLight);
+
+                const directionalLight = new THREE.DirectionalLight(0xffffff, 1);
+                directionalLight.position.set(5, 10, 7);
+                directionalLight.castShadow = true;
+                threeScene.add(directionalLight);
+
+                const pointLight = new THREE.PointLight(0x00ff88, 0.5);
+                pointLight.position.set(-3, 2, 3);
+                threeScene.add(pointLight);
+
+                // Add rupee models at different depths
+                addRupees();
+
+                threeInitialized = true;
+                console.log('Three.js initialized');
+            }
+
+            function addRupees() {
+                // Add a test cube to verify Three.js is rendering
+                const testGeo = new THREE.BoxGeometry(0.5, 0.5, 0.5);
+                const testMat = new THREE.MeshStandardMaterial({ color: 0xff0000 });
+                const testCube = new THREE.Mesh(testGeo, testMat);
+                testCube.position.set(0, 0, 0);
+                testCube.userData.depth = depthConfig.foreground;
+                testCube.userData.basePosition = testCube.position.clone();
+                testCube.userData.baseRotation = { x: 0, y: 0 };
+                loadedModels.push(testCube);
+                threeScene.add(testCube);
+                console.log('Added test cube at origin');
+
+                // Load Rupee models at different depths inside the Cube Room
+                // Back rupee (further from viewer, smaller parallax)
+                loadModel(
+                    '3D-Assets/Rupee.glb',
+                    new THREE.Vector3(-1.5, 0, 0),   // Position left
+                    depthConfig.midground,           // Depth 0.3 - subtle movement
+                    1.0                              // Normal scale
+                );
+
+                // Front rupee (closer to viewer, larger parallax)
+                loadModel(
+                    '3D-Assets/Rupee.glb',
+                    new THREE.Vector3(1.5, 0, 1),    // Position right and closer
+                    depthConfig.nearForeground,      // Depth 1.0 - maximum movement
+                    1.0                              // Full scale
+                );
+
+                console.log('Loading Rupee models from 3D-Assets/Rupee.glb');
+            }
+
+            // Load a GLTF/GLB model
+            function loadModel(path, position, depth, scale = 1) {
+                const loader = new GLTFLoader();
+                loader.load(
+                    path,
+                    (gltf) => {
+                        const model = gltf.scene;
+                        model.position.copy(position);
+                        model.scale.setScalar(scale);
+                        model.userData.depth = depth;
+                        model.userData.basePosition = position.clone();
+                        model.userData.baseRotation = { x: 0, y: 0 };
+
+                        // Enable shadows
+                        model.traverse((child) => {
+                            if (child.isMesh) {
+                                child.castShadow = true;
+                                child.receiveShadow = true;
+                            }
+                        });
+
+                        loadedModels.push(model);
+                        threeScene.add(model);
+                        console.log(`Loaded model: ${path}`);
+                    },
+                    (progress) => {
+                        console.log(`Loading ${path}: ${(progress.loaded / progress.total * 100).toFixed(0)}%`);
+                    },
+                    (error) => {
+                        console.warn(`Could not load model ${path}:`, error.message);
+                    }
+                );
+            }
+
+            function updateThreeJS() {
+                if (!threeInitialized || !threeScene) return;
+
+                const maxMove = 0.5; // Reduced from 2 - less extreme movement
+
+                loadedModels.forEach((model) => {
+                    if (!model.userData.basePosition) return;
+
+                    const depth = model.userData.depth || 0;
+
+                    // Calculate movement based on depth
+                    // Higher depth (closer) = more movement opposite to head
+                    const moveMultiplier = depth * maxMove;
+
+                    // Move opposite to head direction (parallax effect)
+                    // X: opposite to head (look left, objects shift right)
+                    // Y: INVERTED - look up, objects shift down (fixed)
+                    const offsetX = headX * -1 * moveMultiplier;
+                    const offsetY = headY * 1 * moveMultiplier * 0.3; // Inverted and reduced
+
+                    model.position.x = model.userData.basePosition.x + offsetX;
+                    model.position.y = model.userData.basePosition.y + offsetY;
+
+                    // Rotate based on head position (for gems/objects that should rotate)
+                    // When looking up (headY positive), top should tilt TOWARD viewer (negative rotation.x)
+                    // When looking left (headX negative), object should rotate to show left side (negative rotation.y)
+                    if (model.userData.baseRotation !== undefined) {
+                        model.rotation.x = model.userData.baseRotation.x + headY * -0.1 * depth;
+                        model.rotation.y = model.userData.baseRotation.y + headX * -0.15 * depth;
+                    }
+                });
+
+                // Slight camera movement for added depth (reduced)
+                threeCamera.position.x = headX * 0.1;
+                threeCamera.position.y = headY * -0.05; // Inverted
+                threeCamera.lookAt(0, 0, 0);
+
+                threeRenderer.render(threeScene, threeCamera);
+            }
+
+            // ===== Face Detection =====
+            async function init() {
+                try {
+                    statusEl.textContent = 'Requesting webcam access...';
+                    video = document.getElementById('webcam');
+                    canvas = document.getElementById('overlay');
+                    ctx = canvas.getContext('2d');
+
+                    detectionCanvas = document.createElement('canvas');
+                    detectionCanvas.width = 640;
+                    detectionCanvas.height = 480;
+                    detectionCtx = detectionCanvas.getContext('2d');
+
+                    const stream = await navigator.mediaDevices.getUserMedia({
+                        video: { width: 640, height: 480, facingMode: 'user' }
+                    });
+
+                    video.srcObject = stream;
+                    await new Promise((resolve) => {
+                        video.onloadedmetadata = () => { video.play(); resolve(); };
+                    });
+                    await new Promise(resolve => setTimeout(resolve, 500));
+
+                    canvas.width = canvas.offsetWidth;
+                    canvas.height = canvas.offsetHeight;
+
+                    statusEl.textContent = 'Loading face detection model...';
+                    dbgModel.textContent = 'loading...';
+
+                    const model = faceDetection.SupportedModels.MediaPipeFaceDetector;
+                    detector = await faceDetection.createDetector(model, {
+                        runtime: 'tfjs',
+                        maxFaces: 1,
+                        modelType: 'short'
+                    });
+
+                    dbgModel.textContent = 'MediaPipe';
+                    dbgModel.classList.add('ok');
+
+                    loadingEl.classList.add('hidden');
+                    statusEl.textContent = 'Head tracking active! Move your head left/right/up/down';
+                    statusEl.classList.add('success');
+
+                    isTracking = true;
+                    detectFace();
+                    animate();
+
+                } catch (err) {
+                    console.error('Init error:', err);
+                    loadingEl.classList.add('hidden');
+                    statusEl.textContent = `Error: ${err.message}. Falling back to mouse control.`;
+                    statusEl.classList.add('error');
+                    dbgModel.textContent = 'FAILED';
+                    dbgModel.classList.add('warning');
+                    enableMouseFallback();
+                }
+            }
+
+            async function detectFace() {
+                if (!isTracking || !detector || !video) return;
+
+                try {
+                    detectionCtx.drawImage(video, 0, 0, detectionCanvas.width, detectionCanvas.height);
+                    const faces = await detector.estimateFaces(detectionCanvas, { flipHorizontal: false });
+
+                    frameCount++;
+                    const now = Date.now();
+                    if (now - lastFpsUpdate >= 1000) {
+                        currentFps = frameCount;
+                        frameCount = 0;
+                        lastFpsUpdate = now;
+                        dbgFps.textContent = currentFps;
+                    }
+
+                    ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+                    if (faces.length > 0) {
+                        const face = faces[0];
+                        let boxX, boxY, boxWidth, boxHeight;
+
+                        if (face.box) {
+                            boxX = face.box.xMin ?? face.box.x ?? face.box.originX ?? 0;
+                            boxY = face.box.yMin ?? face.box.y ?? face.box.originY ?? 0;
+                            boxWidth = face.box.width ?? 0;
+                            boxHeight = face.box.height ?? 0;
+                        } else if (face.boundingBox) {
+                            boxX = face.boundingBox.xMin ?? face.boundingBox.x ?? 0;
+                            boxY = face.boundingBox.yMin ?? face.boundingBox.y ?? 0;
+                            boxWidth = face.boundingBox.width ?? 0;
+                            boxHeight = face.boundingBox.height ?? 0;
+                        }
+
+                        let faceCenterX, faceCenterY;
+                        if (boxWidth > 0 && boxHeight > 0) {
+                            faceCenterX = boxX + boxWidth / 2;
+                            faceCenterY = boxY + boxHeight / 2;
+                        } else if (face.keypoints && face.keypoints.length > 0) {
+                            const sumX = face.keypoints.reduce((sum, kp) => sum + kp.x, 0);
+                            const sumY = face.keypoints.reduce((sum, kp) => sum + kp.y, 0);
+                            faceCenterX = sumX / face.keypoints.length;
+                            faceCenterY = sumY / face.keypoints.length;
+                            const minX = Math.min(...face.keypoints.map(kp => kp.x));
+                            const maxX = Math.max(...face.keypoints.map(kp => kp.x));
+                            const minY = Math.min(...face.keypoints.map(kp => kp.y));
+                            const maxY = Math.max(...face.keypoints.map(kp => kp.y));
+                            boxX = minX - 20;
+                            boxY = minY - 40;
+                            boxWidth = (maxX - minX) + 40;
+                            boxHeight = (maxY - minY) + 80;
+                        } else {
+                            faceCenterX = video.videoWidth / 2;
+                            faceCenterY = video.videoHeight / 2;
+                        }
+
+                        const normalizedX = -((faceCenterX / detectionCanvas.width) * 2 - 1);
+                        const normalizedY = (faceCenterY / detectionCanvas.height) * 2 - 1;
+
+                        targetX = normalizedX * intensityMultiplier;
+                        targetY = normalizedY * intensityMultiplier;
+
+                        dbgFace.textContent = 'YES';
+                        dbgFace.className = 'ok';
+                        dbgX.textContent = normalizedX.toFixed(2);
+                        dbgY.textContent = normalizedY.toFixed(2);
+
+                        // Draw debug overlay
+                        const scaleX = canvas.width / detectionCanvas.width;
+                        const scaleY = canvas.height / detectionCanvas.height;
+                        const mirroredX = canvas.width - (boxX * scaleX) - (boxWidth * scaleX);
+
+                        ctx.strokeStyle = '#00ff00';
+                        ctx.lineWidth = 2;
+                        ctx.strokeRect(mirroredX, boxY * scaleY, boxWidth * scaleX, boxHeight * scaleY);
+
+                        const centerX = mirroredX + (boxWidth * scaleX) / 2;
+                        const centerY = (boxY * scaleY) + (boxHeight * scaleY) / 2;
+                        ctx.beginPath();
+                        ctx.moveTo(centerX - 10, centerY);
+                        ctx.lineTo(centerX + 10, centerY);
+                        ctx.moveTo(centerX, centerY - 10);
+                        ctx.lineTo(centerX, centerY + 10);
+                        ctx.strokeStyle = '#ff0000';
+                        ctx.stroke();
+
+                        if (face.keypoints) {
+                            ctx.fillStyle = '#00ffff';
+                            face.keypoints.forEach(point => {
+                                const px = canvas.width - (point.x * scaleX);
+                                const py = point.y * scaleY;
+                                ctx.beginPath();
+                                ctx.arc(px, py, 3, 0, 2 * Math.PI);
+                                ctx.fill();
+                            });
+                        }
+                    } else {
+                        dbgFace.textContent = 'NO';
+                        dbgFace.className = 'warning';
+                    }
+                } catch (err) {
+                    console.error('Face detection error:', err);
+                    dbgFace.textContent = 'ERROR';
+                    dbgFace.className = 'warning';
+                }
+
+                requestAnimationFrame(detectFace);
+            }
+
+            function animate() {
+                headX += (targetX - headX) * smoothing;
+                headY += (targetY - headY) * smoothing;
+
+                updateParallax();
+                updateThreeJS();
+                requestAnimationFrame(animate);
+            }
+
+            // ===== Fixed Parallax Logic =====
+            // Objects move based on their depth: closer objects move MORE opposite to head
+            function updateParallax() {
+                const activeScene = document.querySelector('.scene.active');
+                if (!activeScene) return;
+
+                const maxOffset = window.innerWidth * 0.12;
+
+                // Scene 1: Sky scene with layers
+                if (activeScene.id === 'scene-1') {
+                    const layers = activeScene.querySelectorAll('.layers');
+                    layers.forEach((layer) => {
+                        let depth = 0;
+
+                        if (layer.classList.contains('layer-bg')) {
+                            depth = depthConfig.background; // 0 - doesn't move
+                        } else if (layer.classList.contains('layer-mid')) {
+                            depth = depthConfig.midground; // 0.3 - subtle
+                        } else if (layer.classList.contains('layer-fg')) {
+                            depth = depthConfig.foreground; // 0.7 - noticeable
+                        }
+
+                        // Movement is opposite to head direction, scaled by depth
+                        const offsetX = headX * -1 * depth * maxOffset;
+                        const offsetY = headY * -1 * depth * maxOffset * 0.5;
+
+                        if (depth === 0) {
+                            layer.style.transform = 'none';
+                        } else {
+                            layer.style.transform = `translate(${offsetX}px, ${offsetY}px)`;
+                        }
+                    });
+                }
+
+                // Scene 2: Cube room - room is fixed, Three.js handles rupee parallax
+                if (activeScene.id === 'scene-2') {
+                    const roomLayer = activeScene.querySelector('.room-layer');
+
+                    // Room (background) - fixed
+                    if (roomLayer) {
+                        roomLayer.style.transform = 'none';
+                    }
+                    // Rupees are handled by updateThreeJS()
+                }
+            }
+
+            function setScene(sceneId) {
+                const scenes = document.querySelectorAll('.scene');
+                const buttons = document.querySelectorAll('#scene-toggle button');
+
+                scenes.forEach((scene) => {
+                    scene.classList.toggle('active', scene.id === sceneId);
+                });
+
+                buttons.forEach((button) => {
+                    button.classList.toggle('active', button.dataset.scene === sceneId);
+                });
+
+                // Initialize Three.js when switching to Cube Room (scene-2)
+                if (sceneId === 'scene-2') {
+                    initThreeJS();
+                }
+
+                updateParallax();
+            }
+
+            function toggleDebug() {
+                debugVisible = !debugVisible;
+                document.body.classList.toggle('debug-hidden', !debugVisible);
+                document.getElementById('debug-toggle').classList.toggle('active', debugVisible);
+            }
+
+            function enableMouseFallback() {
+                const w = window.innerWidth;
+                const h = window.innerHeight;
+
+                document.addEventListener('mousemove', (e) => {
+                    targetX = ((e.clientX / w) * 2 - 1) * intensityMultiplier;
+                    targetY = ((e.clientY / h) * 2 - 1) * intensityMultiplier;
+                });
+
+                animate();
+                statusEl.textContent = 'Mouse control active (webcam unavailable)';
+            }
+
+            // ===== Event Listeners =====
+            window.addEventListener('resize', () => {
+                updateParallax();
+                if (threeRenderer && threeCamera) {
+                    threeCamera.aspect = window.innerWidth / window.innerHeight;
+                    threeCamera.updateProjectionMatrix();
+                    threeRenderer.setSize(window.innerWidth, window.innerHeight);
+                }
+            });
+
+            // Scene toggle buttons
+            document.querySelectorAll('#scene-toggle button').forEach((button) => {
+                button.addEventListener('click', () => {
+                    setScene(button.dataset.scene);
+                });
+            });
+
+            // Debug toggle button
+            document.getElementById('debug-toggle').addEventListener('click', toggleDebug);
+
+            // Start everything
+            init();
+        </script>
+    </body>
+</html>
